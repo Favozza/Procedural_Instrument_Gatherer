@@ -1,0 +1,55 @@
+# Procedural Instrument Gatherer
+
+Procedural musical instruments are among the more obscure and complex aspects of Dwarf Fortress. Each generated world features its own collection of instruments, with unique names, structures, materials, dimensions, and sound properties. Understanding and documenting these instruments can therefore be quite challenging, especially when trying to keep track of their characteristics across different civilizations and worlds.
+
+I have encountered this difficulty for years, often resorting to manually compiling lists in my notebooks to document the instruments I discovered. This eventually led me to develop Procedural Instrument Gatherer, a DFHack script designed to automate the process.
+
+The script extracts all procedural instruments from your loaded world in less than a second and generates a structured, searchable HTML report containing detailed information about each instrument, including:
+- **Instrument name**, including its English translation to make it easier to remember!
+- **Instrument subtype** (although not canonical, it provides a useful clue for imagining what the instrument might look like).
+- **Complete structure**, including all components and the materials they must be made from.
+- **Instrument size** and whether it must be placed like furniture (stationary instruments).
+- **Sound properties**, for those who are more musically inclined.
+- **Original description** provided by the game.
+
+## Preview
+
+![Procedural Instrument Gatherer preview](https://raw.githubusercontent.com/Favozza/Procedural_Instrument_Gatherer/refs/heads/main/Assets/example.png)
+
+With all this information neatly organized in one place, it has never been easier to build a music-themed fortress!
+
+## Installation
+
+Download the script from GitHub:
+
+**[Procedural Instrument Gatherer – GitHub Repository](https://github.com/Favozza/Procedural_Instrument_Gatherer)**
+
+Place the script inside your `dfhack-config/scripts` folder.
+
+## How to use it
+
+1. Start Dwarf Fortress.
+2. Load your world.
+3. Open DFHack and run the script using the following command:
+
+   ```text
+   pro_ins_gat
+   ```
+
+4. That's it!
+
+The script will automatically generate a file in your Dwarf Fortress folder named:
+
+```text
+pro_ins_gat_region#.html
+```
+
+Open it in your browser to explore all the procedural instruments found in your world!
+
+## Contributing and feedback
+
+Have any suggestions, bug reports, or ideas for improvements? They are very welcome! :)
+
+I'm not an expert in music, so if you spot any mistakes in the instrument descriptions, structures, or sound properties, please let me know. Any corrections or contributions would be greatly appreciated!
+
+**The project is still under development, but most of the final tool is already here!**
