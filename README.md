@@ -62,3 +62,6 @@ Contact me to start working on your own branch of this tool
 
 ## License
 This project is licensed under the MIT License - see the LICENSE file for details.
+
+## Third-Party Components & Data Notice:
+* Dwarf Fortress Language Data: Created by Tarn and Zach Adams (Bay 12 Games). Used for translation and vocabulary mapping. All official rights to Dwarf Fortress content belong to Bay 12 Games.
