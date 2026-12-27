@@ -46,7 +46,7 @@ With all this information neatly organized in one place, it has never been easie
 The script will automatically generate a file in your Dwarf Fortress folder named:
 
 ```text
-pro_ins_gat_region#.html
+pro_ins_gat_xxxx.html
 ```
 
 Open it in your browser to explore all the procedural instruments found in your world!
