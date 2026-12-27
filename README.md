@@ -14,7 +14,8 @@ The script extracts all procedural instruments from your loaded world in less th
 
 ## Preview
 
-![Procedural Instrument Gatherer preview](https://raw.githubusercontent.com/Favozza/Procedural_Instrument_Gatherer/refs/heads/main/Assets/example.png)
+![Procedural Instrument Gatherer preview](https://raw.githubusercontent.com/Favozza/Procedural_Instrument_Gatherer/refs/heads/main/Assets/header.png)
+![Procedural Instrument Gatherer preview](https://raw.githubusercontent.com/Favozza/Procedural_Instrument_Gatherer/refs/heads/main/Assets/table.png)
 
 With all this information neatly organized in one place, it has never been easier to build a music-themed fortress!
 
