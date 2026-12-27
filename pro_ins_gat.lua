@@ -13589,7 +13589,6 @@ local MAIN_BODY_PIECES = {
 }
 
 local PIECE_SYNONYMS = {
-    blowpipe = { 'pipe', 'pipes' },
     string   = { 'stringed' },
     strings  = { 'stringed' },
 }
@@ -13874,9 +13873,75 @@ local function extract_piece_materials_from_desc(items, desc)
     return out
 end
 
+-- =========================================================================
+-- Raw-data fallback for materials, used when the description doesn't say.
+-- Every itemdef carries *_MAT flags; each separately built piece of an
+-- instrument is a tool itemdef with id "<instrument id>_<PIECE>".
+local FLAG_MATERIAL_NAMES = {
+    METAL_WEAPON_MAT = 'Metal',
+    SILK_MAT         = 'Cloth',
+    THREAD_PLANT_MAT = 'Cloth',
+}
+
+local function flag_materials(def)
+    local mats, seen = {}, {}
+    safe(function()
+        for flag, on in pairs(def.flags) do
+            flag = tostring(flag)
+            if on and flag:match('_MAT$') then
+                local m = FLAG_MATERIAL_NAMES[flag]
+                    or capitalize_first((flag:gsub('_MAT$', ''):gsub('_', ' '):lower()))
+                if not seen[m] then
+                    seen[m] = true
+                    mats[#mats + 1] = m
+                end
+            end
+        end
+    end)
+    table.sort(mats)
+    return mats
+end
+
+-- Piece name -> tool itemdef, via the tool id each piece stores. Don't rebuild
+-- the id from the instrument id: some lack the "_" separator.
+local function get_piece_tools(inst)
+    local by_id, by_name = {}, {}
+    for _, tool in ipairs(df.global.world.raws.itemdefs.tools) do
+        local id = safe(function() return tool.id end)
+        if id then by_id[id] = tool end
+    end
+    safe(function()
+        for _, piece in ipairs(inst.pieces) do
+            by_name[to_utf8(piece.name):lower()] = by_id[piece.id]
+        end
+    end)
+    return by_name
+end
+
+local function add_raw_materials(labels, inst)
+    local tools = get_piece_tools(inst)
+    for i, label in ipairs(labels) do
+        -- only fill pieces the description left without a material
+        if not label:find('@@MAT:', 1, true) and not label:find('%(') then
+            local tool = tools[label:lower()]
+            local mats = tool and flag_materials(tool) or {}
+            if #mats > 0 then
+                labels[i] = ('%s (%s)'):format(label, format_materials_colored(mats))
+            end
+        end
+    end
+    return labels
+end
+
+local function raw_body_line(inst)
+    local mats = flag_materials(inst)
+    if #mats == 0 then return '' end
+    return 'Body: ' .. format_materials_colored(mats)
+end
+
 local function get_single_piece_body(inst)
     local desc = get_instrument_description(inst)
-    if desc == '' then return '' end
+    if desc == '' then return raw_body_line(inst) end
     local text = to_utf8(desc):lower():gsub('%s+', ' ')
     local mat_hits = collect_material_hits(text)
 
@@ -13900,7 +13965,7 @@ local function get_single_piece_body(inst)
     if mat then
         return 'Body: ' .. colorize_material_label(mat)
     end
-    return ''
+    return raw_body_line(inst)
 end
 
 local function get_pieces(inst)
@@ -13911,6 +13976,7 @@ local function get_pieces(inst)
     end
     local desc = get_instrument_description(inst)
     items = extract_piece_materials_from_desc(items, desc)
+    items = add_raw_materials(items, inst)
     local lines = { 'Pieces:' }
     for _, label in ipairs(items) do lines[#lines + 1] = '- ' .. label end
     return table.concat(lines, '\n')
@@ -13945,6 +14011,11 @@ for idx, inst in ipairs(df.global.world.raws.itemdefs.instruments) do
     local desc = get_instrument_description(inst)
     local inst_type = get_instrument_type(inst)
     local size, kind = get_scope(desc):match('^(%S+) (%S+)$')
+    -- Cut-off descriptions lose the size sentence; the flag still tells the kind.
+    if not kind then
+        local built = safe(function() return inst.flags.PLACED_AS_BUILDING end)
+        if built ~= nil then kind = built and 'stationary' or 'hand-held' end
+    end
     instruments[idx] = {
         name = get_instrument_name(inst),
         type = inst_type,
@@ -13960,9 +14031,33 @@ for idx, inst in ipairs(df.global.world.raws.itemdefs.instruments) do
             df.pitch_choice_type),
         tuning = enum_list(safe(function() return inst.tuning end),
             df.tuning_type),
-        desc = desc,
+        -- a description starting in lowercase has lost its opening in the game data
+        desc = desc:match('^%l') and ('[Beginning truncated in game data] ... ' .. desc) or desc,
         civs = {},
     }
+end
+
+-- Size sentence lost: borrow the size of the closest-volume instrument of the
+-- same kind, and label it as an estimate.
+local known_sizes = {}
+for _, inst in pairs(instruments) do
+    local v = tonumber(inst.raw_size)
+    if inst.size ~= 'Unknown' and v and v > 0 then
+        known_sizes[#known_sizes + 1] = { volume = v, size = inst.size, kind = inst.kind }
+    end
+end
+for _, inst in pairs(instruments) do
+    local v = tonumber(inst.raw_size)
+    if inst.size == 'Unknown' and v and v > 0 then
+        local best, best_dist
+        for _, k in ipairs(known_sizes) do
+            local dist = math.abs(math.log(v / k.volume))
+            if k.kind == inst.kind and (not best_dist or dist < best_dist) then
+                best, best_dist = k, dist
+            end
+        end
+        if best then inst.size = best.size end
+    end
 end
 
 -- Civilization names and races.
@@ -14245,13 +14340,13 @@ out[#out + 1] = ([[<!DOCTYPE html>
 </head>
 <body>
 <h1>{{HEADING}}</h1>
-<p class="description">In Dwarf Fortress, musical instruments (<b>¿</b>) are procedurally generated items created during world generation, and each civilization has its own unique instrument names (translatable from their language), designs, and components. They are divided into four categories: keyboard, stringed, wind, and percussion. They can be either hand-held or large stationary instruments. Some are crafted as single pieces, while others require multiple components made at different workshops. Some are crafted as single pieces, while others require multiple components made at different workshops. Components made of <span class="mat-wood">wood</span>, <span class="mat-stone">stone</span>, <span class="mat-bone">bone</span>, <span class="mat-shell">shell</span>, <span class="mat-cloth">cloth</span>, <span class="mat-leather">leather</span> and silk, are made at the <span class="mat-wood">c</span><span class="mat-stone">r</span><span class="mat-bone">a</span><span class="mat-shell">f</span><span class="mat-cloth">t</span><span class="mat-leather">s</span><span class="mat-silk">d</span><span class="mat-wood">w</span><span class="mat-stone">a</span><span class="mat-bone">r</span><span class="mat-shell">f</span>'s workshop. Components made of <span class="mat-metal">metal</span>, <span class="mat-glass">glass</span> or <span class="mat-ceramic">ceramic</span> are made in their respective forge/furnace (<span class="mat-metal">metalsmith's</span>, <span class="mat-glass">glass</span>, <span class="mat-ceramic">kiln</span>). Fully assembled instruments have a high base value, and their overall quality, description, and required assembly skill are determined by their main component. Because instruments are randomly generated, they can range from recognizable real-world designs, such as organs, to bizarre and seemingly impractical creations unique to the dwarven world (such as a musical triangle made of bone). Creatures will only play instruments required by songs or dances they know, meaning simply having an instrument available does not guarantee its use.</p>
+<p class="description">In Dwarf Fortress, musical instruments (<b>¿</b>) are procedurally generated items created during world generation, and each civilization has its own unique instrument names (translatable from their language), designs, and components. They are divided into four categories: keyboard, stringed, wind, and percussion. They can be either hand-held or large stationary instruments. Some are crafted as single pieces, while others require multiple components (<b>¢</b>) manufactured at different workshops. Components made of <span class="mat-wood">wood</span>, <span class="mat-stone">stone</span>, <span class="mat-bone">bone</span>, <span class="mat-shell">shell</span>, <span class="mat-cloth">cloth</span>, and silk are made at the <span class="mat-wood">c</span><span class="mat-stone">r</span><span class="mat-bone">a</span><span class="mat-shell">f</span><span class="mat-cloth">t</span><span class="mat-stone">s</span><span class="mat-silk">d</span><span class="mat-wood">w</span><span class="mat-stone">a</span><span class="mat-bone">r</span><span class="mat-shell">f</span>'s workshop (only small parts of <span class="mat-stone">stone</span> are made here). Large components made of <span class="mat-stone">stone</span> are made at the <span class="mat-stone">stoneworker</span>'s workshop. <span class="mat-leather">Leather</span> parts are all made at the <span class="mat-leather">leather</span> works. Components made of <span class="mat-metal">metal</span>, <span class="mat-glass">glass</span> or <span class="mat-ceramic">ceramic</span> are made in their respective forge/furnace (<span class="mat-metal">metalsmith's</span>, <span class="mat-glass">glass</span>, <span class="mat-ceramic">kiln</span>). Fully assembled instruments have a high base value, and their overall quality, description, and required assembly skill are determined by their main component. Because instruments are randomly generated, they can range from recognizable real-world designs, such as organs, to bizarre and seemingly impractical creations unique to the dwarven world (such as a musical triangle made of bone). Creatures will only play instruments required by songs or dances they know, meaning simply having an instrument available does not guarantee its use.</p>
 <div class="description">Instruments can be further divided into (non-canonical) subcategories:
 <ul>
 <li><b>Keyboards:</b> organ (<a href="https://en.wikipedia.org/wiki/Pipe_organ" target="_blank" rel="noopener noreferrer">pipe organ</a>), bell (<a href="https://en.wikipedia.org/wiki/Carillon" target="_blank" rel="noopener noreferrer">carillon</a>), string (<a href="https://en.wikipedia.org/wiki/Piano" target="_blank" rel="noopener noreferrer">piano</a>), and reed (<a href="https://en.wikipedia.org/wiki/Reed_organ" target="_blank" rel="noopener noreferrer">harmonium</a>)</li>
 <li><b>Stringed:</b> necked (<a href="https://en.wikipedia.org/wiki/Guitar" target="_blank" rel="noopener noreferrer">guitar</a>), yoked (<a href="https://en.wikipedia.org/wiki/Lyre" target="_blank" rel="noopener noreferrer">lyre</a>), framed (<a href="https://en.wikipedia.org/wiki/Harp" target="_blank" rel="noopener noreferrer">harp</a>), and body stringed (<a href="https://en.wikipedia.org/wiki/Zither" target="_blank" rel="noopener noreferrer">zither</a>)</li>
 <li><b>Wind:</b> individual tube (<a href="https://en.wikipedia.org/wiki/Flute" target="_blank" rel="noopener noreferrer">flute</a>), multiple pipes (<a href="https://en.wikipedia.org/wiki/Pan_flute" target="_blank" rel="noopener noreferrer">pan flute</a>), horn (<a href="https://en.wikipedia.org/wiki/Trumpet" target="_blank" rel="noopener noreferrer">trumpet</a>), free reed (<a href="https://en.wikipedia.org/wiki/Harmonica" target="_blank" rel="noopener noreferrer">harmonica</a>), and bagpipe (<a href="https://en.wikipedia.org/wiki/Great_Highland_bagpipe" target="_blank" rel="noopener noreferrer">great Highland bagpipe</a>).</li>
-<li><b>Percussion:</b> drum (<a href="https://en.wikipedia.org/wiki/Hourglass_drum" target="_blank" rel="noopener noreferrer">hourglass drum</a>), block (<a href="https://en.wikipedia.org/wiki/Woodblock_(instrument)" target="_blank" rel="noopener noreferrer">woodblock</a>), bar (<a href="https://en.wikipedia.org/wiki/Xylophone" target="_blank" rel="noopener noreferrer">xylophone</a>), chime (<a href="https://en.wikipedia.org/wiki/Mark_tree" target="_blank" rel="noopener noreferrer">mark tree</a>), triangle (<a href="https://en.wikipedia.org/wiki/Triangle_(musical_instrument)" target="_blank" rel="noopener noreferrer">musical triangle</a>), bell (<a href="https://en.wikipedia.org/wiki/Handbell" target="_blank" rel="noopener noreferrer">handbell</a>), ring (<a href="https://en.wikipedia.org/wiki/Tambourine" target="_blank" rel="noopener noreferrer">tambourine</a>), and bowl (<a href="https://en.wikipedia.org/wiki/Singing_bowl" target="_blank" rel="noopener noreferrer">singing bowl</a>).</li>
+<li><b>Percussion:</b> drum (<a href="https://en.wikipedia.org/wiki/Hourglass_drum" target="_blank" rel="noopener noreferrer">hourglass drum</a>), block (<a href="https://en.wikipedia.org/wiki/Woodblock_(instrument)" target="_blank" rel="noopener noreferrer">woodblock</a>), bar (<a href="https://en.wikipedia.org/wiki/Xylophone" target="_blank" rel="noopener noreferrer">xylophone</a>), chime (<a href="https://en.wikipedia.org/wiki/Mark_tree" target="_blank" rel="noopener noreferrer">mark tree</a>), triangle (<a href="https://en.wikipedia.org/wiki/Triangle_(musical_instrument)" target="_blank" rel="noopener noreferrer">musical triangle</a>), bell (<a href="https://en.wikipedia.org/wiki/Handbell" target="_blank" rel="noopener noreferrer">handbell</a>), ring (<a href="https://en.wikipedia.org/wiki/Tambourine" target="_blank" rel="noopener noreferrer">tambourine</a>), and bowl (<a href="https://en.wikipedia.org/wiki/Singing_bowl" target="_blank" rel="noopener noreferrer">singing bowl</a>)</li>
 </ul>
 </div>]]):gsub('{{(%u+)}}', function(k)
     local map = { TITLE = title, HEADING = heading }
