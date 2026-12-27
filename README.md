@@ -22,13 +22,14 @@ Example of instruments from different races
 
 With all this information neatly organized in one place, it has never been easier to build a music-themed fortress!
 
+
+## Requirements
+- *Dwarf Fortress* (v50.01 or later)
+- [DFHack](https://github.com/DFHack/dfhack) installed
+
 ## Installation
-
-Download the script from GitHub:
-
-**[Procedural Instrument Gatherer – GitHub Repository](https://github.com/Favozza/Procedural_Instrument_Gatherer)**
-
-Place the script inside your `dfhack-config/scripts` folder.
+1. Download the script from this repository.
+2. Place the script file inside your `\dfhack-config\scripts\` folder.
 
 ## How to use it
 
@@ -50,10 +51,14 @@ pro_ins_gat_region#.html
 
 Open it in your browser to explore all the procedural instruments found in your world!
 
-## Contributing and feedback
+## Feedback and Bug Reports
+Procedural_Instrument_Gatherer is actively tested, but bugs may still exist.
+If you find an issue, have a suggestion, or want to provide constructive feedback, please open an issue in this repository.
 
-Have any suggestions, bug reports, or ideas for improvements? They are very welcome! :)
+I'm not an expert in music, so if you spot any mistakes in the instrument descriptions, structures, or sound properties, please let me know.
 
-I'm not an expert in music, so if you spot any mistakes in the instrument descriptions, structures, or sound properties, please let me know. Any corrections or contributions would be greatly appreciated!
+## Open new branches
+Contact me to start working on your own branch of this tool
 
-**The project is still under development, but most of the final tool is already here!**
+## License
+This project is licensed under the MIT License - see the LICENSE file for details.
